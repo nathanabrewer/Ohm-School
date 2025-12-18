@@ -15,6 +15,11 @@ struct Ohm_SchoolApp: App {
         WindowGroup {
             ContentView()
         }
+        #if os(visionOS)
+        .windowStyle(.plain)
+        .windowResizability(.automatic)
+        .defaultSize(width: 500, height: 400)
+        #endif
 
         #if os(visionOS)
         // Head-locked HUD window for visionOS

@@ -32,68 +32,102 @@ struct ContentView: View {
 
     @ViewBuilder
     private var visionOSLayout: some View {
-        HStack(alignment: .top, spacing: 20) {
-            // Main HUD
-            VStack(spacing: 16) {
-                MeasurementHUDView(reading: bleManager.currentReading)
+        GeometryReader { geometry in
+            let scaleFactor = min(geometry.size.width / 500, geometry.size.height / 400)
 
-                // Mini chart when recording
-                if bleManager.isRecording, !recordedReadings.isEmpty {
+            VStack(spacing: 20 * scaleFactor) {
+                // Main HUD content
+                VStack(spacing: 16 * scaleFactor) {
+                    // Cyan title
+                    Text("OHM SCHOOL")
+                        .font(.system(size: 24 * scaleFactor, weight: .black, design: .rounded))
+                        .foregroundStyle(Color.ohmCyan)
+
+                    // Main reading - scales to fit
+                    HStack(alignment: .firstTextBaseline, spacing: 12 * scaleFactor) {
+                        Text(bleManager.currentReading?.formattedValue ?? "---")
+                            .font(.system(size: 96 * scaleFactor, weight: .bold, design: .rounded))
+                            .foregroundStyle(.white)
+                            .contentTransition(.numericText())
+                            .minimumScaleFactor(0.5)
+                            .lineLimit(1)
+
+                        VStack(alignment: .leading, spacing: 4 * scaleFactor) {
+                            HStack(spacing: 6 * scaleFactor) {
+                                Text(bleManager.currentReading?.unitString ?? "")
+                                    .font(.system(size: 36 * scaleFactor, weight: .bold, design: .rounded))
+                                    .foregroundStyle(Color.ohmGold)
+
+                                if let modifier = bleManager.currentReading?.function.acModifier, !modifier.isEmpty {
+                                    Text(modifier)
+                                        .font(.system(size: 28 * scaleFactor, weight: .medium))
+                                        .foregroundStyle(Color.ohmGold.opacity(0.8))
+                                }
+                            }
+                            .minimumScaleFactor(0.6)
+                            .lineLimit(1)
+
+                            if let reading = bleManager.currentReading {
+                                Text(reading.function.name)
+                                    .font(.system(size: 16 * scaleFactor, weight: .medium))
+                                    .foregroundStyle(Color.ohmGray)
+                                    .lineLimit(1)
+                            }
+                        }
+                    }
+
+                    // Live trend chart - always visible, 3D effect
                     CompactTrendChart(readings: recordedReadings)
-                        .frame(width: 200, height: 50)
-                        .padding(8)
-                        .background(.ultraThinMaterial)
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .frame(width: min(320 * scaleFactor, geometry.size.width - 80), height: 60 * scaleFactor)
+                        .rotation3DEffect(.degrees(12), axis: (x: 1, y: 0, z: 0), perspective: 0.4)
+
+                    // Status indicators
+                    if let reading = bleManager.currentReading {
+                        StatusIndicatorRow(reading: reading, compact: scaleFactor < 0.8)
+                    }
+                }
+
+                // Controls row
+                HStack(spacing: 16) {
+                    // Connection button
+                    Button {
+                        showDeviceList = true
+                    } label: {
+                        Label("Devices", systemImage: connectionIcon)
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(connectionColor)
+
+                    // Record button
+                    Button {
+                        toggleRecording()
+                    } label: {
+                        Label(bleManager.isRecording ? "Stop" : "Record",
+                              systemImage: bleManager.isRecording ? "stop.fill" : "record.circle")
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(bleManager.isRecording ? .ohmDanger : .ohmGold)
+                    .disabled(bleManager.connectedDevice == nil)
                 }
             }
-
-            // Compact controls
-            VStack(spacing: 12) {
-                // Connection button
-                Button {
-                    showDeviceList = true
-                } label: {
-                    Image(systemName: connectionIcon)
-                        .font(.title2)
-                        .frame(width: 44, height: 44)
-                }
-                .buttonStyle(.bordered)
-                .tint(connectionColor)
-
-                // Record button
-                Button {
-                    toggleRecording()
-                } label: {
-                    Image(systemName: bleManager.isRecording ? "stop.fill" : "record.circle")
-                        .font(.title2)
-                        .frame(width: 44, height: 44)
-                }
-                .buttonStyle(.bordered)
-                .tint(bleManager.isRecording ? .ohmDanger : .ohmGold)
-                .disabled(bleManager.connectedDevice == nil)
-
-                #if os(visionOS)
-                // Open floating HUD button
-                Button {
-                    openWindow(id: "hud")
-                } label: {
-                    Image(systemName: "pip.enter")
-                        .font(.title2)
-                        .frame(width: 44, height: 44)
-                }
-                .buttonStyle(.bordered)
-                .tint(.ohmGold)
-                .help("Open floating HUD")
-                #endif
-            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(40 * scaleFactor)
+            #if os(visionOS)
+            .glassBackgroundEffect()
+            #endif
         }
-        .padding()
         .sheet(isPresented: $showDeviceList) {
             DeviceListView(bleManager: bleManager)
         }
         .onChange(of: bleManager.currentReading?.id) { _, _ in
             if let reading = bleManager.currentReading {
                 addReadingToChart(reading)
+            }
+        }
+        .onChange(of: bleManager.currentReading?.function) { oldFunc, newFunc in
+            // Clear chart when switching measurement modes
+            if oldFunc != newFunc {
+                recordedReadings.removeAll()
             }
         }
     }
@@ -120,13 +154,7 @@ struct ContentView: View {
 
                     // Live trend chart
                     if !recordedReadings.isEmpty {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("Live Trend")
-                                .font(.headline)
-                                .padding(.horizontal)
-
-                            TrendChartView(readings: recordedReadings)
-                        }
+                        TrendChartView(readings: recordedReadings)
                     }
 
                     // No device connected
@@ -138,7 +166,20 @@ struct ContentView: View {
                 }
                 .padding()
             }
+            .background {
+                LinearGradient(
+                    colors: [
+                        Color(hex: "0A1628"),
+                        Color(hex: "0F2140"),
+                        Color(hex: "0A1628")
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .ignoresSafeArea()
+            }
             .navigationTitle("Ohm School")
+            .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Button {
@@ -157,6 +198,12 @@ struct ContentView: View {
                     addReadingToChart(reading)
                 }
             }
+            .onChange(of: bleManager.currentReading?.function) { oldFunc, newFunc in
+                // Clear chart when switching measurement modes
+                if oldFunc != newFunc {
+                    recordedReadings.removeAll()
+                }
+            }
         }
     }
 
@@ -167,14 +214,16 @@ struct ContentView: View {
             Circle()
                 .fill(connectionColor)
                 .frame(width: 8, height: 8)
+                .shadow(color: connectionColor.opacity(0.6), radius: 4)
 
             if let device = bleManager.connectedDevice {
                 Text(device.name)
                     .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.white)
 
                 Text(device.connectionState.displayText)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.ohmGray)
 
                 if device.batteryLow {
                     Image(systemName: "battery.25")
@@ -184,40 +233,37 @@ struct ContentView: View {
             } else {
                 Text("No device connected")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.ohmGray)
             }
 
             Spacer()
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .background(.ultraThinMaterial)
-        .clipShape(Capsule())
+        .glassPanel(cornerRadius: 20)
     }
 
     private var noDevicePrompt: some View {
         VStack(spacing: 16) {
             Image(systemName: "gauge.with.dots.needle.bottom.50percent")
                 .font(.system(size: 48))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.ohmCyan.opacity(0.5))
 
             Text("Connect a Multimeter")
                 .font(.headline)
+                .foregroundStyle(.white)
 
             Text("Tap the device icon to scan for Bluetooth multimeters.")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.ohmGray)
                 .multilineTextAlignment(.center)
 
-            Button {
+            HUDActionButton(title: "FIND DEVICES", icon: "antenna.radiowaves.left.and.right") {
                 showDeviceList = true
-            } label: {
-                Label("Find Devices", systemImage: "antenna.radiowaves.left.and.right")
             }
-            .buttonStyle(.borderedProminent)
-            .tint(.ohmGold)
         }
         .padding(32)
+        .glassPanel()
     }
 
     // MARK: - Helpers

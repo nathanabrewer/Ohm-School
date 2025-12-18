@@ -49,7 +49,8 @@ class BLEManager: NSObject {
     var autoReconnectEnabled: Bool = true
     private var lastConnectedDeviceID: UUID?
     private var reconnectAttempts: Int = 0
-    private let maxReconnectAttempts: Int = 5
+    private let maxReconnectAttempts: Int = 10
+    private var isManualDisconnect: Bool = false
 
     // Private
     private var centralManager: CBCentralManager!
@@ -111,22 +112,29 @@ class BLEManager: NSObject {
 
         stopScanning()
         reconnectAttempts = 0
+        isManualDisconnect = false
+        lastConnectedDeviceID = device.peripheral.identifier  // Remember for reconnect
         device.connectionState = .connecting
+
+        // Make sure device is in our map
+        deviceMap[device.peripheral.identifier] = device
 
         // Cancel any existing timeout
         connectionTimeoutWork?.cancel()
 
-        // Set connection timeout (10 seconds)
+        // Set connection timeout (20 seconds - BLE can be slow)
         let timeoutWork = DispatchWorkItem { [weak self] in
             guard let self = self else { return }
             if device.connectionState == .connecting {
                 self.logger.error("Connection timeout for \(device.name)")
-                device.connectionState = .error("Connection timeout")
+                device.connectionState = .error("Connection timeout - is device connected elsewhere?")
                 self.centralManager.cancelPeripheralConnection(device.peripheral)
+                // Try to reconnect
+                self.scheduleReconnect(delay: 2.0)
             }
         }
         connectionTimeoutWork = timeoutWork
-        DispatchQueue.main.asyncAfter(deadline: .now() + 10, execute: timeoutWork)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 20, execute: timeoutWork)
 
         logger.info("Connecting to \(device.name) (peripheral state: \(device.peripheral.state.rawValue))")
         centralManager.connect(device.peripheral, options: [
@@ -135,20 +143,19 @@ class BLEManager: NSObject {
         ])
     }
 
-    func disconnect(attemptReconnect: Bool = false) {
+    func disconnect() {
         guard let device = connectedDevice else { return }
 
-        if !attemptReconnect {
-            // Manual disconnect - clear last device so we don't auto-reconnect
-            lastConnectedDeviceID = nil
-            reconnectAttempts = 0
-        }
+        // Mark as manual disconnect so we don't auto-reconnect
+        isManualDisconnect = true
+        lastConnectedDeviceID = nil
+        reconnectAttempts = 0
 
         centralManager.cancelPeripheralConnection(device.peripheral)
         device.connectionState = .disconnected
         connectedDevice = nil
         currentReading = nil
-        logger.info("Disconnected from \(device.name)")
+        logger.info("Manual disconnect from \(device.name)")
     }
 
     // MARK: - Auto-Reconnect
@@ -158,11 +165,15 @@ class BLEManager: NSObject {
               let lastID = lastConnectedDeviceID,
               reconnectAttempts < maxReconnectAttempts,
               state.canScan else {
+            if reconnectAttempts >= maxReconnectAttempts {
+                logger.warning("Max reconnect attempts reached - giving up")
+                reconnectAttempts = 0
+            }
             return
         }
 
         reconnectAttempts += 1
-        logger.info("Auto-reconnect attempt \(self.reconnectAttempts)/\(self.maxReconnectAttempts)")
+        logger.info("🔄 Auto-reconnect attempt \(self.reconnectAttempts)/\(self.maxReconnectAttempts)")
 
         // Try to reconnect to known peripheral
         let knownPeripherals = centralManager.retrievePeripherals(withIdentifiers: [lastID])
@@ -170,14 +181,34 @@ class BLEManager: NSObject {
             let device = deviceMap[lastID] ?? MultimeterDevice(peripheral: peripheral)
             deviceMap[lastID] = device
             device.connectionState = .connecting
-            centralManager.connect(peripheral, options: nil)
+
+            // Set timeout for this reconnect attempt
+            let timeoutWork = DispatchWorkItem { [weak self] in
+                guard let self = self else { return }
+                if device.connectionState == .connecting {
+                    self.logger.warning("Reconnect attempt timed out")
+                    self.centralManager.cancelPeripheralConnection(peripheral)
+                    self.scheduleReconnect(delay: 1.0)  // Try again quickly
+                }
+            }
+            connectionTimeoutWork?.cancel()
+            connectionTimeoutWork = timeoutWork
+            DispatchQueue.main.asyncAfter(deadline: .now() + 8, execute: timeoutWork)
+
+            centralManager.connect(peripheral, options: [
+                CBConnectPeripheralOptionNotifyOnConnectionKey: true,
+                CBConnectPeripheralOptionNotifyOnDisconnectionKey: true
+            ])
         } else {
-            // Peripheral not found, start scanning
+            // Peripheral not found, start scanning to find it again
+            logger.info("Device not cached, scanning to find it...")
             startScanning()
         }
     }
 
-    private func scheduleReconnect(delay: TimeInterval = 2.0) {
+    private func scheduleReconnect(delay: TimeInterval = 1.0) {
+        guard autoReconnectEnabled && lastConnectedDeviceID != nil else { return }
+
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
             self?.attemptReconnect()
         }
@@ -272,6 +303,15 @@ extension BLEManager: CBCentralManagerDelegate {
             state = .poweredOff
         case .poweredOn:
             state = .poweredOn
+            // Auto-start scanning when Bluetooth is ready
+            if connectedDevice == nil {
+                logger.info("Bluetooth ready - auto-starting scan")
+                startScanning()
+            }
+            // Try to reconnect to last device
+            if lastConnectedDeviceID != nil && connectedDevice == nil {
+                scheduleReconnect(delay: 0.5)
+            }
         @unknown default:
             state = .unknown
         }
@@ -287,26 +327,14 @@ extension BLEManager: CBCentralManagerDelegate {
         // Filter for likely multimeters
         let name = peripheral.name ?? advertisementData[CBAdvertisementDataLocalNameKey] as? String
 
-        // Skip unnamed devices or known non-multimeters
+        // Skip unnamed devices
         guard let deviceName = name, !deviceName.isEmpty else { return }
 
-        // Check if this looks like a supported device
+        // Check if this is a known multimeter type
         let type = MultimeterType.detectType(from: deviceName)
 
-        // For now, only show potential multimeters (or all if debugging)
-        let isLikelyMultimeter = type != .unknown ||
-            deviceName.uppercased().contains("METER") ||
-            deviceName.uppercased().contains("DMM") ||
-            deviceName.uppercased().contains("BDM")
-
-        // In development, show all devices for testing
-        #if DEBUG
-        let shouldShow = true
-        #else
-        let shouldShow = isLikelyMultimeter
-        #endif
-
-        guard shouldShow else { return }
+        // Only show known multimeter types
+        guard type != .unknown else { return }
 
         if let existing = deviceMap[peripheral.identifier] {
             existing.rssi = RSSI.intValue
@@ -315,7 +343,15 @@ extension BLEManager: CBCentralManagerDelegate {
             device.name = deviceName
             deviceMap[peripheral.identifier] = device
             discoveredDevices.append(device)
-            logger.debug("Discovered: \(deviceName) (\(type.displayName)) RSSI: \(RSSI)")
+            logger.info("Discovered meter: \(deviceName) (\(type.displayName)) RSSI: \(RSSI)")
+
+            // Auto-connect if this is the only meter and we're not already connected
+            if discoveredDevices.count == 1 && connectedDevice == nil {
+                logger.info("Auto-connecting to only available meter: \(deviceName)")
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                    self?.connect(to: device)
+                }
+            }
         }
     }
 
@@ -369,11 +405,14 @@ extension BLEManager: CBCentralManagerDelegate {
 
         logger.info("Disconnected from \(device.name): \(error?.localizedDescription ?? "clean")")
 
-        // Auto-reconnect if unexpected disconnect (error != nil means unexpected)
-        if wasConnected && error != nil && lastConnectedDeviceID != nil {
-            logger.info("Unexpected disconnect - will attempt reconnect")
-            scheduleReconnect(delay: 2.0)
+        // Auto-reconnect unless it was a manual disconnect
+        if wasConnected && !isManualDisconnect && lastConnectedDeviceID != nil {
+            logger.info("Will attempt auto-reconnect to \(device.name)")
+            scheduleReconnect(delay: 1.0)
         }
+
+        // Reset manual disconnect flag
+        isManualDisconnect = false
     }
 }
 
