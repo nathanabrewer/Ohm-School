@@ -29,9 +29,9 @@ extension Color {
     static let ohmWarning = Color(hex: "FFB81C")
     static let ohmDanger = Color(hex: "FF4466")
 
-    // Glass panel backgrounds
-    static let glassBackground = Color.black.opacity(0.4)
-    static let glassBorder = Color.white.opacity(0.2)
+    // Glass panel backgrounds - more transparent
+    static let glassBackground = Color.black.opacity(0.15)
+    static let glassBorder = Color.white.opacity(0.15)
 
     // Legacy compatibility
     static let ohmNavy = Color(hex: "1E3A5F")
@@ -118,18 +118,19 @@ struct GlassPanelModifier: ViewModifier {
         content
             .background {
                 RoundedRectangle(cornerRadius: cornerRadius)
-                    .fill(.ultraThinMaterial)
-                    .background {
-                        RoundedRectangle(cornerRadius: cornerRadius)
-                            .fill(Color.glassBackground)
-                    }
+                    .fill(.thinMaterial)
+                    .opacity(0.6)
             }
             .overlay {
                 if showBorder {
                     RoundedRectangle(cornerRadius: cornerRadius)
                         .strokeBorder(
                             LinearGradient(
-                                colors: [Color.white.opacity(0.3), Color.white.opacity(0.1)],
+                                colors: [
+                                    Color.ohmCyan.opacity(0.4),
+                                    Color.white.opacity(0.2),
+                                    Color.ohmCyan.opacity(0.1)
+                                ],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
                             ),
@@ -137,6 +138,7 @@ struct GlassPanelModifier: ViewModifier {
                         )
                 }
             }
+            .shadow(color: Color.ohmCyan.opacity(0.1), radius: 20, x: 0, y: 10)
             .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
     }
 }

@@ -45,36 +45,84 @@ struct TrendChartView: View {
                 Spacer()
             }
 
-            // Chart
-            Chart {
-                ForEach(Array(displayReadings.enumerated()), id: \.element.id) { index, reading in
-                    LineMark(
-                        x: .value("Sample", index),
-                        y: .value("Value", reading.displayValue)
-                    )
-                    .foregroundStyle(Color.ohmCyan)
-                    .lineStyle(StrokeStyle(lineWidth: 2))
-
-                    AreaMark(
-                        x: .value("Sample", index),
-                        y: .value("Value", reading.displayValue)
-                    )
-                    .foregroundStyle(
-                        LinearGradient(
-                            colors: [Color.ohmCyan.opacity(0.4), Color.ohmCyan.opacity(0.05)],
-                            startPoint: .top,
-                            endPoint: .bottom
+            // Volumetric Chart with glow effect
+            ZStack {
+                // Background glow layer (blurred)
+                Chart {
+                    ForEach(Array(displayReadings.enumerated()), id: \.element.id) { index, reading in
+                        AreaMark(
+                            x: .value("Sample", index),
+                            y: .value("Value", reading.displayValue)
                         )
-                    )
+                        .foregroundStyle(
+                            LinearGradient(
+                                colors: [
+                                    Color.ohmCyan.opacity(0.5),
+                                    Color.ohmCyan.opacity(0.2),
+                                    Color.ohmCyan.opacity(0.0)
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                    }
                 }
-            }
-            .chartXAxis(.hidden)
-            .chartYAxis {
-                AxisMarks(position: .trailing) { value in
-                    AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [4, 4]))
-                        .foregroundStyle(Color.ohmGray.opacity(0.3))
-                    AxisValueLabel()
-                        .foregroundStyle(Color.ohmGray)
+                .chartXAxis(.hidden)
+                .chartYAxis(.hidden)
+                .blur(radius: 8)
+
+                // Mid glow layer
+                Chart {
+                    ForEach(Array(displayReadings.enumerated()), id: \.element.id) { index, reading in
+                        LineMark(
+                            x: .value("Sample", index),
+                            y: .value("Value", reading.displayValue)
+                        )
+                        .foregroundStyle(Color.ohmCyan.opacity(0.6))
+                        .lineStyle(StrokeStyle(lineWidth: 6, lineCap: .round))
+                    }
+                }
+                .chartXAxis(.hidden)
+                .chartYAxis(.hidden)
+                .blur(radius: 4)
+
+                // Main chart layer
+                Chart {
+                    ForEach(Array(displayReadings.enumerated()), id: \.element.id) { index, reading in
+                        // Gradient area fill
+                        AreaMark(
+                            x: .value("Sample", index),
+                            y: .value("Value", reading.displayValue)
+                        )
+                        .foregroundStyle(
+                            LinearGradient(
+                                colors: [
+                                    Color.ohmCyan.opacity(0.3),
+                                    Color.ohmCyan.opacity(0.1),
+                                    Color.clear
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+
+                        // Main line
+                        LineMark(
+                            x: .value("Sample", index),
+                            y: .value("Value", reading.displayValue)
+                        )
+                        .foregroundStyle(Color.ohmCyan)
+                        .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                    }
+                }
+                .chartXAxis(.hidden)
+                .chartYAxis {
+                    AxisMarks(position: .trailing) { value in
+                        AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [4, 4]))
+                            .foregroundStyle(Color.ohmCyan.opacity(0.2))
+                        AxisValueLabel()
+                            .foregroundStyle(Color.ohmGray)
+                    }
                 }
             }
             .frame(height: 150)
@@ -146,18 +194,36 @@ struct CompactTrendChart: View {
     }
 
     var body: some View {
-        Chart {
-            ForEach(Array(displayReadings.enumerated()), id: \.element.id) { index, reading in
-                LineMark(
-                    x: .value("Sample", index),
-                    y: .value("Value", reading.displayValue)
-                )
-                .foregroundStyle(Color.ohmCyan)
-                .lineStyle(StrokeStyle(lineWidth: 2))
+        ZStack {
+            // Glow layer
+            Chart {
+                ForEach(Array(displayReadings.enumerated()), id: \.element.id) { index, reading in
+                    LineMark(
+                        x: .value("Sample", index),
+                        y: .value("Value", reading.displayValue)
+                    )
+                    .foregroundStyle(Color.ohmCyan.opacity(0.5))
+                    .lineStyle(StrokeStyle(lineWidth: 4, lineCap: .round))
+                }
             }
+            .chartXAxis(.hidden)
+            .chartYAxis(.hidden)
+            .blur(radius: 3)
+
+            // Main line
+            Chart {
+                ForEach(Array(displayReadings.enumerated()), id: \.element.id) { index, reading in
+                    LineMark(
+                        x: .value("Sample", index),
+                        y: .value("Value", reading.displayValue)
+                    )
+                    .foregroundStyle(Color.ohmCyan)
+                    .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round))
+                }
+            }
+            .chartXAxis(.hidden)
+            .chartYAxis(.hidden)
         }
-        .chartXAxis(.hidden)
-        .chartYAxis(.hidden)
         .frame(height: 40)
     }
 }
