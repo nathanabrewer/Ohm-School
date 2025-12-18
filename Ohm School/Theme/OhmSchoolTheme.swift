@@ -2,25 +2,40 @@
 //  OhmSchoolTheme.swift
 //  Ohm School
 //
-//  Design system for Ohm School - optimized for outdoor HUD visibility
+//  Design system for Ohm School - Futuristic HUD aesthetic
+//  Glassy panels, cyan accents, gold highlights
 //
 
 import SwiftUI
 
-// MARK: - Color Palette (Varsity Classic)
+// MARK: - Color Palette (Futuristic HUD)
 
 extension Color {
-    // Primary colors
-    static let ohmNavy = Color(hex: "1E3A5F")
+    // Primary accent - cyan/teal for titles and highlights
+    static let ohmCyan = Color(hex: "00D4FF")
+    static let ohmCyanDark = Color(hex: "00A3CC")
+
+    // Secondary accent - gold/amber for buttons and units
     static let ohmGold = Color(hex: "FFB81C")
+    static let ohmGoldLight = Color(hex: "FFD666")
+
+    // Neutral tones
+    static let ohmWhite = Color.white
+    static let ohmGray = Color(hex: "8899AA")
+    static let ohmDarkGray = Color(hex: "2A3A4A")
+
+    // Status colors - high visibility
+    static let ohmGood = Color(hex: "00FF88")
+    static let ohmWarning = Color(hex: "FFB81C")
+    static let ohmDanger = Color(hex: "FF4466")
+
+    // Glass panel backgrounds
+    static let glassBackground = Color.black.opacity(0.4)
+    static let glassBorder = Color.white.opacity(0.2)
+
+    // Legacy compatibility
+    static let ohmNavy = Color(hex: "1E3A5F")
     static let ohmCream = Color(hex: "FDF6E3")
-
-    // Status colors - high contrast for outdoor visibility
-    static let ohmGood = Color(hex: "5CB85C")
-    static let ohmWarning = Color(hex: "F0AD4E")
-    static let ohmDanger = Color(hex: "D9534F")
-
-    // Background for HUD elements
     static let hudBackground = Color.black.opacity(0.7)
     static let hudBackgroundLight = Color.white.opacity(0.9)
 
@@ -50,17 +65,22 @@ extension Color {
 // MARK: - Typography
 
 extension Font {
-    /// Large measurement display - chunky, LCD-inspired
+    /// Large measurement display - bold, clean
     static func measurementDisplay(size: CGFloat) -> Font {
-        .system(size: size, weight: .bold, design: .monospaced)
+        .system(size: size, weight: .bold, design: .rounded)
     }
 
-    /// Unit labels
+    /// Title font - for "OHM SCHOOL" branding
+    static func brandTitle(size: CGFloat) -> Font {
+        .system(size: size, weight: .black, design: .rounded)
+    }
+
+    /// Unit labels - gold accent text
     static func unitLabel(size: CGFloat) -> Font {
-        .system(size: size, weight: .semibold, design: .rounded)
+        .system(size: size, weight: .bold, design: .rounded)
     }
 
-    /// Status text
+    /// Status/secondary text
     static func statusText(size: CGFloat = 14) -> Font {
         .system(size: size, weight: .medium, design: .default)
     }
@@ -70,37 +90,96 @@ extension Font {
 
 struct HUDSize {
     #if os(visionOS)
-    // visionOS: Compact, unobtrusive
-    static let measurementFontSize: CGFloat = 72
-    static let unitFontSize: CGFloat = 24
-    static let padding: CGFloat = 16
-    static let cornerRadius: CGFloat = 16
-    static let minWidth: CGFloat = 200
-    #else
-    // iOS: Can be larger since it's the focus
-    static let measurementFontSize: CGFloat = 64
-    static let unitFontSize: CGFloat = 20
-    static let padding: CGFloat = 20
+    // visionOS: Optimized for spatial display
+    static let measurementFontSize: CGFloat = 96
+    static let unitFontSize: CGFloat = 32
+    static let titleFontSize: CGFloat = 28
+    static let padding: CGFloat = 24
     static let cornerRadius: CGFloat = 20
-    static let minWidth: CGFloat = 280
+    static let minWidth: CGFloat = 320
+    #else
+    // iOS: Full-screen friendly
+    static let measurementFontSize: CGFloat = 80
+    static let unitFontSize: CGFloat = 28
+    static let titleFontSize: CGFloat = 24
+    static let padding: CGFloat = 24
+    static let cornerRadius: CGFloat = 24
+    static let minWidth: CGFloat = 320
     #endif
 }
 
-// MARK: - View Modifiers
+// MARK: - Glass Panel Modifier
 
-struct HUDCardModifier: ViewModifier {
-    var isCompact: Bool = false
+struct GlassPanelModifier: ViewModifier {
+    var cornerRadius: CGFloat = HUDSize.cornerRadius
+    var showBorder: Bool = true
 
     func body(content: Content) -> some View {
         content
-            .padding(isCompact ? HUDSize.padding / 2 : HUDSize.padding)
-            .background(.ultraThinMaterial)
-            .clipShape(RoundedRectangle(cornerRadius: HUDSize.cornerRadius))
+            .background {
+                RoundedRectangle(cornerRadius: cornerRadius)
+                    .fill(.ultraThinMaterial)
+                    .background {
+                        RoundedRectangle(cornerRadius: cornerRadius)
+                            .fill(Color.glassBackground)
+                    }
+            }
+            .overlay {
+                if showBorder {
+                    RoundedRectangle(cornerRadius: cornerRadius)
+                        .strokeBorder(
+                            LinearGradient(
+                                colors: [Color.white.opacity(0.3), Color.white.opacity(0.1)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            lineWidth: 1
+                        )
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
     }
 }
 
+// MARK: - HUD Button Style
+
+struct HUDButtonStyle: ButtonStyle {
+    var isPrimary: Bool = true
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 14, weight: .bold, design: .rounded))
+            .foregroundStyle(isPrimary ? Color.black : Color.ohmGold)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
+            .background {
+                if isPrimary {
+                    RoundedRectangle(cornerRadius: 12)
+                        .fill(Color.ohmGold)
+                } else {
+                    RoundedRectangle(cornerRadius: 12)
+                        .strokeBorder(Color.ohmGold, lineWidth: 2)
+                }
+            }
+            .scaleEffect(configuration.isPressed ? 0.95 : 1.0)
+            .animation(.easeInOut(duration: 0.1), value: configuration.isPressed)
+    }
+}
+
+// MARK: - View Extensions
+
 extension View {
+    func glassPanel(cornerRadius: CGFloat = HUDSize.cornerRadius, showBorder: Bool = true) -> some View {
+        modifier(GlassPanelModifier(cornerRadius: cornerRadius, showBorder: showBorder))
+    }
+
     func hudCard(compact: Bool = false) -> some View {
-        modifier(HUDCardModifier(isCompact: compact))
+        self
+            .padding(compact ? HUDSize.padding / 2 : HUDSize.padding)
+            .glassPanel()
+    }
+
+    func hudButtonStyle(primary: Bool = true) -> some View {
+        self.buttonStyle(HUDButtonStyle(isPrimary: primary))
     }
 }

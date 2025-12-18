@@ -2,7 +2,7 @@
 //  TrendChartView.swift
 //  Ohm School
 //
-//  Live measurement charting - the useful chalkboard
+//  Live measurement charting - cyan glow aesthetic
 //
 
 import SwiftUI
@@ -32,6 +32,19 @@ struct TrendChartView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            // Header with sound wave icon like mockup
+            HStack(spacing: 8) {
+                Image(systemName: "waveform.path")
+                    .font(.system(size: 14))
+                    .foregroundStyle(Color.ohmCyan)
+
+                Text("Reading voltage...")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Color.ohmGray)
+
+                Spacer()
+            }
+
             // Chart
             Chart {
                 ForEach(Array(displayReadings.enumerated()), id: \.element.id) { index, reading in
@@ -39,7 +52,7 @@ struct TrendChartView: View {
                         x: .value("Sample", index),
                         y: .value("Value", reading.displayValue)
                     )
-                    .foregroundStyle(Color.ohmGold.gradient)
+                    .foregroundStyle(Color.ohmCyan)
                     .lineStyle(StrokeStyle(lineWidth: 2))
 
                     AreaMark(
@@ -48,7 +61,7 @@ struct TrendChartView: View {
                     )
                     .foregroundStyle(
                         LinearGradient(
-                            colors: [Color.ohmGold.opacity(0.3), Color.ohmGold.opacity(0.05)],
+                            colors: [Color.ohmCyan.opacity(0.4), Color.ohmCyan.opacity(0.05)],
                             startPoint: .top,
                             endPoint: .bottom
                         )
@@ -59,16 +72,16 @@ struct TrendChartView: View {
             .chartYAxis {
                 AxisMarks(position: .trailing) { value in
                     AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [4, 4]))
-                        .foregroundStyle(Color.secondary.opacity(0.3))
+                        .foregroundStyle(Color.ohmGray.opacity(0.3))
                     AxisValueLabel()
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.ohmGray)
                 }
             }
             .frame(height: 150)
 
             // Stats row
             if showStats && !displayReadings.isEmpty {
-                HStack(spacing: 20) {
+                HStack(spacing: 16) {
                     StatPill(label: "MIN", value: minValue, unit: displayReadings.first?.unitString ?? "")
                     StatPill(label: "AVG", value: avgValue, unit: displayReadings.first?.unitString ?? "")
                     StatPill(label: "MAX", value: maxValue, unit: displayReadings.first?.unitString ?? "")
@@ -76,14 +89,13 @@ struct TrendChartView: View {
                     Spacer()
 
                     Text("\(displayReadings.count) samples")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(Color.ohmGray)
                 }
             }
         }
         .padding()
-        .background(.ultraThinMaterial)
-        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .glassPanel(cornerRadius: 16)
     }
 }
 
@@ -107,16 +119,17 @@ struct StatPill: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label)
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(.secondary)
+                .font(.system(size: 9, weight: .bold, design: .rounded))
+                .foregroundStyle(Color.ohmGray)
 
             HStack(alignment: .firstTextBaseline, spacing: 2) {
                 Text(formattedValue)
-                    .font(.system(size: 14, weight: .semibold, design: .monospaced))
+                    .font(.system(size: 14, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
 
                 Text(unit)
-                    .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(Color.ohmGold)
             }
         }
     }
@@ -139,8 +152,8 @@ struct CompactTrendChart: View {
                     x: .value("Sample", index),
                     y: .value("Value", reading.displayValue)
                 )
-                .foregroundStyle(Color.ohmGold)
-                .lineStyle(StrokeStyle(lineWidth: 1.5))
+                .foregroundStyle(Color.ohmCyan)
+                .lineStyle(StrokeStyle(lineWidth: 2))
             }
         }
         .chartXAxis(.hidden)
@@ -163,17 +176,18 @@ struct RecordingControlsView: View {
                 HStack(spacing: 8) {
                     Circle()
                         .fill(Color.ohmDanger)
-                        .frame(width: 8, height: 8)
+                        .frame(width: 10, height: 10)
+                        .shadow(color: Color.ohmDanger.opacity(0.8), radius: 4, x: 0, y: 0)
                         .modifier(PulseAnimation())
 
-                    Text("Recording")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    Text("REC")
+                        .font(.system(size: 12, weight: .black, design: .rounded))
+                        .foregroundStyle(Color.ohmDanger)
 
                     if let session = bleManager.currentSession {
                         Text("\(session.readingCount)")
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(.secondary)
+                            .font(.system(size: 12, weight: .bold, design: .monospaced))
+                            .foregroundStyle(Color.ohmGray)
                     }
                 }
 
@@ -185,32 +199,33 @@ struct RecordingControlsView: View {
                         onSessionEnded?(session)
                     }
                 } label: {
-                    Label("Stop", systemImage: "stop.fill")
-                        .font(.caption)
+                    HStack(spacing: 4) {
+                        Image(systemName: "stop.fill")
+                            .font(.system(size: 10))
+                        Text("STOP")
+                    }
+                    .font(.system(size: 11, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(Color.ohmDanger)
+                    .clipShape(Capsule())
                 }
-                .buttonStyle(.bordered)
-                .tint(.ohmDanger)
-                .controlSize(.small)
+                .buttonStyle(.plain)
 
             } else {
-                // Start recording
-                Button {
+                // Start recording button
+                HUDActionButton(title: "LOG READING", icon: "square.and.pencil") {
                     bleManager.startRecording(name: sessionName)
                     sessionName = ""
-                } label: {
-                    Label("Record", systemImage: "record.circle")
-                        .font(.caption)
                 }
-                .buttonStyle(.bordered)
-                .tint(.ohmGold)
-                .controlSize(.small)
                 .disabled(bleManager.connectedDevice == nil)
+                .opacity(bleManager.connectedDevice == nil ? 0.5 : 1)
             }
         }
-        .padding(.horizontal)
-        .padding(.vertical, 8)
-        .background(.ultraThinMaterial)
-        .clipShape(Capsule())
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .glassPanel(cornerRadius: 20)
     }
 }
 
