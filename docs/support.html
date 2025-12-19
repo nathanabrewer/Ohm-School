@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Support - Ohm School</title>
+    <style>
+        :root {
+            --cyan: #00D4FF;
+            --gold: #FFD700;
+            --dark-bg: #0A1628;
+            --darker-bg: #050D18;
+            --gray: #8899AA;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif;
+            background: linear-gradient(180deg, var(--dark-bg) 0%, var(--darker-bg) 100%);
+            color: white;
+            min-height: 100vh;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 700px;
+            margin: 0 auto;
+            padding: 60px 20px;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            font-weight: 900;
+            color: var(--cyan);
+            margin-bottom: 2rem;
+        }
+
+        h2 {
+            color: var(--gold);
+            font-size: 1.3rem;
+            margin-top: 2.5rem;
+            margin-bottom: 1rem;
+        }
+
+        p {
+            color: #CCD6E0;
+            margin-bottom: 1rem;
+        }
+
+        ul {
+            color: #CCD6E0;
+            margin-left: 1.5rem;
+            margin-bottom: 1rem;
+        }
+
+        li {
+            margin-bottom: 0.5rem;
+        }
+
+        a {
+            color: var(--cyan);
+            text-decoration: none;
+        }
+
+        a:hover {
+            text-decoration: underline;
+        }
+
+        .back-link {
+            display: inline-block;
+            margin-bottom: 2rem;
+            color: var(--gray);
+        }
+
+        .contact-box {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 16px;
+            padding: 2rem;
+            margin: 2rem 0;
+            text-align: center;
+        }
+
+        .contact-box h3 {
+            color: var(--cyan);
+            margin-bottom: 1rem;
+        }
+
+        .contact-box a {
+            display: inline-block;
+            background: var(--cyan);
+            color: var(--dark-bg);
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-weight: 600;
+            margin-top: 1rem;
+        }
+
+        .contact-box a:hover {
+            text-decoration: none;
+            opacity: 0.9;
+        }
+
+        .faq-item {
+            background: rgba(255,255,255,0.03);
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .faq-item h3 {
+            color: white;
+            font-size: 1.1rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .faq-item p {
+            color: var(--gray);
+            margin: 0;
+        }
+
+        footer {
+            margin-top: 4rem;
+            padding-top: 2rem;
+            border-top: 1px solid rgba(255,255,255,0.1);
+            color: var(--gray);
+            font-size: 0.85rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="index.html" class="back-link">&larr; Back to Ohm School</a>
+
+        <h1>Support</h1>
+
+        <div class="contact-box">
+            <h3>Need Help?</h3>
+            <p>We're here to help you get the most out of Ohm School.</p>
+            <a href="mailto:support@brewersystems.com">Contact Support</a>
+        </div>
+
+        <h2>Frequently Asked Questions</h2>
+
+        <div class="faq-item">
+            <h3>Which multimeters are compatible?</h3>
+            <p>Ohm School works with Owon B35, B35T, B35T+, and other Bluetooth multimeters that use the Owon protocol. Look for devices that advertise as "BDM", "B35", or "LILLIPUT" via Bluetooth.</p>
+        </div>
+
+        <div class="faq-item">
+            <h3>My multimeter isn't connecting</h3>
+            <p>Make sure Bluetooth is enabled on your device. The multimeter should be on and not connected to another device (it can only connect to one device at a time). Try turning the multimeter off and on again.</p>
+        </div>
+
+        <div class="faq-item">
+            <h3>The readings seem incorrect</h3>
+            <p>Ensure your multimeter firmware is up to date. Some older firmware versions may have different data formats. If issues persist, please contact support with your multimeter model.</p>
+        </div>
+
+        <div class="faq-item">
+            <h3>How do I use the Vision Pro features?</h3>
+            <p>On Apple Vision Pro, you can open a floating HUD window or use the head-locked mode. Tap the "Float" button for a window you can position anywhere, or "Pin" to lock readings to your field of view.</p>
+        </div>
+
+        <div class="faq-item">
+            <h3>Can I export my recordings?</h3>
+            <p>Session recording and export features are coming in a future update. Currently, you can record sessions and view them within the app.</p>
+        </div>
+
+        <h2>Report a Bug</h2>
+        <p>Found a bug? Please report it on our GitHub repository:</p>
+        <p><a href="https://github.com/nathanabrewer/Ohm-School/issues">GitHub Issues</a></p>
+
+        <h2>Feature Requests</h2>
+        <p>Have an idea for a new feature? We'd love to hear it! Submit feature requests on GitHub or email us directly.</p>
+
+        <footer>
+            <p><a href="index.html">Ohm School</a> &bull; <a href="privacy.html">Privacy Policy</a></p>
+            <p>&copy; 2025 Brewer Systems. All rights reserved.</p>
+        </footer>
+    </div>
+</body>
+</html>

@@ -67,7 +67,7 @@ enum DeviceConnectionState: Equatable {
 @Observable
 class MultimeterDevice: Identifiable {
     let id: UUID
-    let peripheral: CBPeripheral
+    let peripheral: CBPeripheral?
     let type: MultimeterType
 
     var name: String
@@ -87,6 +87,16 @@ class MultimeterDevice: Identifiable {
         self.name = peripheral.name ?? "Unknown Device"
         self.rssi = rssi
         self.type = MultimeterType.detectType(from: peripheral.name)
+    }
+
+    /// Mock initializer for demo mode
+    init(mockName: String, type: MultimeterType = .owonB35Plus) {
+        self.id = UUID()
+        self.peripheral = nil
+        self.name = mockName
+        self.rssi = -45
+        self.type = type
+        self.connectionState = .ready
     }
 
     var signalStrength: SignalStrength {
@@ -134,3 +144,4 @@ extension MultimeterDevice: Hashable {
         hasher.combine(id)
     }
 }
+

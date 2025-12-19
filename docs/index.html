@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ohm School - Bluetooth Multimeter Companion</title>
+    <meta name="description" content="Real-time multimeter readings on your iPhone and Apple Vision Pro. Connect your Owon B35 or compatible Bluetooth multimeter.">
+    <style>
+        :root {
+            --cyan: #00D4FF;
+            --gold: #FFD700;
+            --dark-bg: #0A1628;
+            --darker-bg: #050D18;
+            --gray: #8899AA;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif;
+            background: linear-gradient(180deg, var(--dark-bg) 0%, var(--darker-bg) 100%);
+            color: white;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 60px 20px;
+            text-align: center;
+        }
+
+        h1 {
+            font-size: 3rem;
+            font-weight: 900;
+            color: var(--cyan);
+            margin-bottom: 1rem;
+            text-shadow: 0 0 30px rgba(0, 212, 255, 0.3);
+        }
+
+        .tagline {
+            font-size: 1.5rem;
+            color: var(--gray);
+            margin-bottom: 3rem;
+        }
+
+        .hero-reading {
+            font-size: 5rem;
+            font-weight: 700;
+            margin: 2rem 0;
+        }
+
+        .hero-reading .value { color: white; }
+        .hero-reading .unit { color: var(--gold); font-size: 2.5rem; }
+
+        .features {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 2rem;
+            margin: 3rem 0;
+            text-align: left;
+        }
+
+        .feature {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 16px;
+            padding: 1.5rem;
+        }
+
+        .feature h3 {
+            color: var(--cyan);
+            margin-bottom: 0.5rem;
+        }
+
+        .feature p {
+            color: var(--gray);
+            font-size: 0.9rem;
+        }
+
+        .platforms {
+            margin: 3rem 0;
+            color: var(--gray);
+        }
+
+        .platforms span {
+            display: inline-block;
+            margin: 0.5rem 1rem;
+            padding: 0.5rem 1rem;
+            background: rgba(255,255,255,0.05);
+            border-radius: 20px;
+        }
+
+        .app-store-badge {
+            margin: 2rem 0;
+        }
+
+        .app-store-badge img {
+            height: 50px;
+        }
+
+        .links {
+            margin-top: 4rem;
+            padding-top: 2rem;
+            border-top: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .links a {
+            color: var(--cyan);
+            text-decoration: none;
+            margin: 0 1rem;
+        }
+
+        .links a:hover {
+            text-decoration: underline;
+        }
+
+        footer {
+            margin-top: 4rem;
+            color: var(--gray);
+            font-size: 0.85rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>OHM SCHOOL</h1>
+        <p class="tagline">Bluetooth Multimeter Companion for iOS & visionOS</p>
+
+        <div class="hero-reading">
+            <span class="value">1.667</span>
+            <span class="unit">V DC</span>
+        </div>
+
+        <div class="features">
+            <div class="feature">
+                <h3>Real-Time Display</h3>
+                <p>See your multimeter readings instantly on your iPhone or Apple Vision Pro.</p>
+            </div>
+            <div class="feature">
+                <h3>Live Trend Charts</h3>
+                <p>Watch voltage, current, and resistance changes over time with smooth animations.</p>
+            </div>
+            <div class="feature">
+                <h3>Head-Locked HUD</h3>
+                <p>On Vision Pro, pin readings to your view while working hands-free.</p>
+            </div>
+            <div class="feature">
+                <h3>Session Recording</h3>
+                <p>Record measurement sessions for later analysis and export.</p>
+            </div>
+        </div>
+
+        <div class="platforms">
+            <span>iPhone</span>
+            <span>iPad</span>
+            <span>Apple Vision Pro</span>
+        </div>
+
+        <p style="color: var(--gray); margin: 2rem 0;">
+            Compatible with Owon B35, B35T+, and other Bluetooth multimeters.
+        </p>
+
+        <!-- Uncomment when app is live
+        <div class="app-store-badge">
+            <a href="https://apps.apple.com/app/ohm-school/idXXXXXXXXXX">
+                <img src="https://developer.apple.com/assets/elements/badges/download-on-the-app-store.svg" alt="Download on the App Store">
+            </a>
+        </div>
+        -->
+
+        <div class="links">
+            <a href="support.html">Support</a>
+            <a href="privacy.html">Privacy Policy</a>
+            <a href="https://github.com/nathanabrewer/Ohm-School">GitHub</a>
+        </div>
+
+        <footer>
+            <p>&copy; 2025 Brewer Systems. All rights reserved.</p>
+        </footer>
+    </div>
+</body>
+</html>

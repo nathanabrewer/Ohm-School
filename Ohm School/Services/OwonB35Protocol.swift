@@ -88,13 +88,27 @@ struct OwonB35Protocol {
         // Byte 6: Function indicator
         let byte6 = bytes.count > 6 ? bytes[6] : 0x30
 
-        // Byte 7: Decimal places (if digit) or flags
+        // Byte 7: Decimal places (if ASCII digit 0x30-0x39) or flags byte
         let byte7 = bytes.count > 7 ? bytes[7] : 0
         var decimalPlaces = 1  // Default
+        var isRelative = false  // REL/Delta mode
+        let isHold = false  // TODO: find HOLD bit location
 
         if byte7 >= 0x30 && byte7 <= 0x39 {
+            // ASCII digit encoding (normal mode): '0'-'9' → 0-9
             decimalPlaces = Int(byte7) - 0x30
+        } else if byte7 < 0x30 && byte7 != 0x20 {
+            // Flags byte (NOT space character 0x20)
+            // Known delta/REL values: 0x14 (20), 0x15 (21)
+            // Bit 2 (0x04) = REL/Delta flag
+            isRelative = (byte7 & 0x04) != 0
+            // Decimal from lower bits when in flags mode
+            let flagsDecimal = Int(byte7 & 0x03)
+            if flagsDecimal > 0 {
+                decimalPlaces = flagsDecimal
+            }
         }
+        // If byte7 is 0x20 (space) or other, keep default decimalPlaces = 1
 
         // Byte 11: Range indicator for scaling
         let byte11 = bytes.count > 11 ? bytes[11] : 0
@@ -103,54 +117,52 @@ struct OwonB35Protocol {
         let byte9 = bytes.count > 9 ? bytes[9] : 0
         let byte10 = bytes.count > 10 ? bytes[10] : 0
 
-        // AC/DC detection from byte 7 flags
+        // AC/DC detection from byte 7 flags (when it's a flags byte)
         let isAC = (byte7 & 0x08) != 0   // Bit 3 = AC
-        let isDC = (byte7 & 0x10) != 0   // Bit 4 = DC
+        // Bit 4 (0x10) = DC flag (unused, kept for reference)
 
         var function: MeasurementFunction = .voltageDC
         var scale: MeasurementScale = .unit
 
-        // b11 = 61 (0x3D) indicates special modes
-        if byte11 == 61 {
-            // Use b10 to determine which special mode
-            switch byte10 {
-            case 2:   // Temp
-                function = .temperatureC
+        // Determine function based on b10
+        // b10 = 128 → Voltage (or Diode if b9=4)
+        // b10 = 64 → Current
+        // b10 = 32 → Resistance (Ohms)
+        // b10 = 16 → hFE
+        // b10 = 8 → Frequency (Hz)
+        // b10 = 4 → Capacitance
+        // b10 = 2 → Temperature Celsius
+        // b10 = 1 → Temperature Fahrenheit
+
+        switch byte10 {
+        case 128:  // Voltage or Diode
+            // b9=4 indicates diode test mode
+            if byte9 == 4 {
+                function = .diode
                 scale = .unit
-            case 8:   // Hz
-                function = .frequency
-                scale = .unit
-            case 16:  // hFE
-                function = .hFE
-                scale = .unit
-            case 32:  // Ohms
-                function = .resistance
-                // Determine ohms scale from b6 or decimal
-                if decimalPlaces >= 3 {
-                    scale = .kilo
-                } else if decimalPlaces == 1 {
-                    scale = .mega
-                } else {
+            } else {
+                // Use b9 for scale: 0=unit, 64=milli, 128=micro
+                switch byte9 {
+                case 64:
+                    scale = .milli
+                case 128:
+                    scale = .micro
+                default:
                     scale = .unit
                 }
-            default:
-                print("⚠️ Unknown special mode b10=\(byte10)")
-                function = .voltageDC
-            }
-        } else {
-            // Normal modes - use b10 to determine Voltage vs Current
-            // b10 = 128 → Voltage
-            // b10 = 64 → Current
-            let isVoltage = (byte10 == 128)
-            let isCurrent = (byte10 == 64)
+                function = isAC ? .voltageAC : .voltageDC
 
-            // Use b9 for scale
-            // b9 = 0 → unit (V, A)
-            // b9 = 64 → milli (mV, mA)
-            // b9 = 128 → micro (µA)
+                // Voltage decimal correction - meter sends 2 fewer decimals than needed
+                // b11 has flag bits in upper nibble, range in lower
+                // b11=16 (0x10) or 144 (0x90) both indicate 4V range
+                let rangeIndicator = byte11 & 0x1F  // Mask out flag bits
+                if rangeIndicator == 16 || rangeIndicator == 0 {
+                    decimalPlaces += 2
+                }
+            }
+
+        case 64:  // Current
             switch byte9 {
-            case 0:
-                scale = .unit
             case 64:
                 scale = .milli
             case 128:
@@ -158,22 +170,110 @@ struct OwonB35Protocol {
             default:
                 scale = .unit
             }
+            function = isAC ? .currentAC : .currentDC
 
-            if isVoltage {
-                function = isAC ? .voltageAC : .voltageDC
-            } else if isCurrent {
-                function = isAC ? .currentAC : .currentDC
+        case 1:  // Temperature Fahrenheit
+            function = .temperatureF
+            scale = .unit
+            // Temperature decimal is off by 1 on this meter
+            decimalPlaces = max(0, decimalPlaces - 1)
+
+        case 2:  // Temperature Celsius
+            function = .temperatureC
+            scale = .unit
+            // Temperature decimal is off by 1 on this meter
+            decimalPlaces = max(0, decimalPlaces - 1)
+
+        case 8:  // Frequency
+            function = .frequency
+            scale = .unit
+
+        case 16:  // hFE (transistor gain)
+            function = .hFE
+            scale = .unit
+
+        case 32:  // Resistance
+            function = .resistance
+            // Determine scale from decimal places or b9
+            if decimalPlaces >= 3 {
+                scale = .kilo
+            } else if decimalPlaces == 1 && rawValue < 1000 {
+                scale = .mega
             } else {
-                // Fallback
-                print("⚠️ Unknown mode b10=\(byte10) b9=\(byte9)")
+                scale = .unit
+            }
+
+        case 4:  // Capacitance
+            function = .capacitance
+            // Scale from b9: typically 0=nF, 64=µF, 128=mF, others TBD
+            // May also need to check b11 or decimal places for pF/F ranges
+            switch byte9 {
+            case 0:
+                // Could be nF or pF depending on range - check decimal places
+                // High decimal (3+) on small values suggests pF range
+                if decimalPlaces >= 3 && rawValue < 1000 {
+                    scale = .pico   // pF
+                } else {
+                    scale = .nano   // nF
+                }
+            case 64:
+                scale = .micro  // µF
+            case 128:
+                scale = .milli  // mF
+            case 192:
+                scale = .unit   // F (supercaps)
+            default:
+                scale = .nano   // Default to nF
+                print("⚠️ Unknown capacitance scale b9=\(byte9)")
+            }
+
+        default:
+            // Check b11 for alternate special mode encoding
+            if byte11 == 61 {
+                switch byte10 {
+                case 1:
+                    function = .temperatureF
+                    scale = .unit
+                    decimalPlaces = max(0, decimalPlaces - 1)
+                case 2:
+                    function = .temperatureC
+                    scale = .unit
+                    decimalPlaces = max(0, decimalPlaces - 1)
+                case 4:
+                    function = .capacitance
+                    // Use same scale logic as main case
+                    switch byte9 {
+                    case 64: scale = .micro
+                    case 128: scale = .milli
+                    case 192: scale = .unit
+                    default: scale = (decimalPlaces >= 3 && rawValue < 1000) ? .pico : .nano
+                    }
+                case 8:
+                    function = .frequency
+                    scale = .unit
+                case 16:
+                    function = .hFE
+                    scale = .unit
+                case 32:
+                    function = .resistance
+                    scale = .unit
+                case 128:
+                    function = byte9 == 4 ? .diode : .voltageDC
+                    scale = .unit
+                default:
+                    function = .voltageDC
+                    scale = .unit
+                }
+            } else {
+                print("⚠️ Unknown mode b10=\(byte10) b9=\(byte9) b11=\(byte11)")
                 function = isAC ? .voltageAC : .voltageDC
+                scale = .unit
             }
         }
 
-        // Status flags (byte9/byte10 already declared above)
+        // Status flags
         let isAutoRange = (byte9 & 0x40) != 0
-        let isHold = false  // TODO: find correct bit
-        let isRelative = false  // TODO: find correct bit
+        // isHold and isRelative are set above from byte7 flags
         let isLowBattery = (byte11 & 0x08) != 0
 
         // Check for overload

@@ -72,6 +72,7 @@ enum MeasurementFunction: Int, CaseIterable, Codable {
 // MARK: - Scale/Prefix
 
 enum MeasurementScale: Int, Codable {
+    case pico = 0    // p  10^-12
     case nano = 1    // n  10^-9
     case micro = 2   // µ  10^-6
     case milli = 3   // m  10^-3
@@ -81,6 +82,7 @@ enum MeasurementScale: Int, Codable {
 
     var prefix: String {
         switch self {
+        case .pico: return "p"
         case .nano: return "n"
         case .micro: return "µ"
         case .milli: return "m"
@@ -92,6 +94,7 @@ enum MeasurementScale: Int, Codable {
 
     var multiplier: Double {
         switch self {
+        case .pico: return 1e-12
         case .nano: return 1e-9
         case .micro: return 1e-6
         case .milli: return 1e-3

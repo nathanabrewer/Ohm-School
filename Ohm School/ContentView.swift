@@ -28,6 +28,8 @@ struct ContentView: View {
 
     #if os(visionOS)
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.openImmersiveSpace) private var openImmersiveSpace
+    @Environment(\.dismissImmersiveSpace) private var dismissImmersiveSpace
     #endif
 
     @ViewBuilder
@@ -87,27 +89,57 @@ struct ContentView: View {
                     }
                 }
 
-                // Controls row
+                // Controls row - sleek glass buttons
                 HStack(spacing: 16) {
                     // Connection button
-                    Button {
+                    HUDControlButton(
+                        icon: connectionIcon,
+                        label: "Devices",
+                        color: connectionColor
+                    ) {
                         showDeviceList = true
-                    } label: {
-                        Label("Devices", systemImage: connectionIcon)
                     }
-                    .buttonStyle(.bordered)
-                    .tint(connectionColor)
 
                     // Record button
-                    Button {
+                    HUDControlButton(
+                        icon: bleManager.isRecording ? "stop.fill" : "record.circle",
+                        label: bleManager.isRecording ? "Stop" : "Record",
+                        color: bleManager.isRecording ? .ohmDanger : .ohmGold,
+                        isActive: bleManager.isRecording
+                    ) {
                         toggleRecording()
-                    } label: {
-                        Label(bleManager.isRecording ? "Stop" : "Record",
-                              systemImage: bleManager.isRecording ? "stop.fill" : "record.circle")
                     }
-                    .buttonStyle(.bordered)
-                    .tint(bleManager.isRecording ? .ohmDanger : .ohmGold)
+                    .opacity(bleManager.connectedDevice == nil ? 0.4 : 1)
                     .disabled(bleManager.connectedDevice == nil)
+
+                    #if os(visionOS)
+                    // Floating window button
+                    HUDControlButton(
+                        icon: "pip.enter",
+                        label: "Float",
+                        color: .ohmCyan
+                    ) {
+                        openWindow(id: "hud")
+                    }
+
+                    // Head-locked toggle
+                    HUDControlButton(
+                        icon: bleManager.isHeadLockedActive ? "pin.slash" : "pin.fill",
+                        label: bleManager.isHeadLockedActive ? "Unpin" : "Pin",
+                        color: bleManager.isHeadLockedActive ? .ohmDanger : .ohmGold,
+                        isActive: bleManager.isHeadLockedActive
+                    ) {
+                        Task {
+                            if bleManager.isHeadLockedActive {
+                                await dismissImmersiveSpace()
+                                bleManager.isHeadLockedActive = false
+                            } else {
+                                let result = await openImmersiveSpace(id: "headlocked")
+                                bleManager.isHeadLockedActive = result == .opened
+                            }
+                        }
+                    }
+                    #endif
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

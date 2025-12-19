@@ -261,6 +261,54 @@ struct HUDActionButton: View {
     }
 }
 
+// MARK: - Sleek Control Button (for visionOS main screen)
+
+struct HUDControlButton: View {
+    let icon: String
+    let label: String
+    var color: Color = .ohmCyan
+    var isActive: Bool = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                ZStack {
+                    // Glow background when active
+                    if isActive {
+                        Circle()
+                            .fill(color.opacity(0.3))
+                            .frame(width: 56, height: 56)
+                            .blur(radius: 8)
+                    }
+
+                    // Icon circle
+                    Circle()
+                        .fill(isActive ? color : Color.white.opacity(0.1))
+                        .frame(width: 48, height: 48)
+                        .overlay {
+                            Circle()
+                                .strokeBorder(
+                                    color.opacity(isActive ? 0.8 : 0.4),
+                                    lineWidth: 1.5
+                                )
+                        }
+                        .shadow(color: color.opacity(isActive ? 0.5 : 0.2), radius: isActive ? 8 : 4)
+
+                    Image(systemName: icon)
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundStyle(isActive ? .black : color)
+                }
+
+                Text(label)
+                    .font(.system(size: 11, weight: .medium, design: .rounded))
+                    .foregroundStyle(Color.ohmGray)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 // MARK: - Previews
 
 #Preview("HUD - Full") {

@@ -1,0 +1,8 @@
+# GitHub Pages configuration for Ohm School
+title: Ohm School
+description: Bluetooth Multimeter Companion for iOS & visionOS
+url: https://ohmschool.brewersystems.com
+baseurl: ""
+
+# Don't use Jekyll themes - we have custom HTML
+theme: null

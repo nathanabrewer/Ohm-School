@@ -27,6 +27,14 @@ enum BLEManagerState: Equatable {
 
 // MARK: - BLE Manager
 
+// MARK: - Demo Mode Flag
+// Set to true to enable demo mode with mock data for screenshots
+#if DEBUG
+let DEMO_MODE = true  // Toggle this for screenshot mode
+#else
+let DEMO_MODE = false
+#endif
+
 @Observable
 class BLEManager: NSObject {
     // Singleton for app-wide access
@@ -45,12 +53,19 @@ class BLEManager: NSObject {
     var isRecording: Bool = false
     var currentSession: MeasurementSession?
 
+    // visionOS immersive space state (shared)
+    var isHeadLockedActive: Bool = false
+
     // Auto-reconnect
     var autoReconnectEnabled: Bool = true
     private var lastConnectedDeviceID: UUID?
     private var reconnectAttempts: Int = 0
     private let maxReconnectAttempts: Int = 10
     private var isManualDisconnect: Bool = false
+
+    // Demo mode
+    private var demoTimer: Timer?
+    private var demoReadingIndex: Int = 0
 
     // Private
     private var centralManager: CBCentralManager!
@@ -59,7 +74,47 @@ class BLEManager: NSObject {
 
     override init() {
         super.init()
-        centralManager = CBCentralManager(delegate: self, queue: .main)
+
+        if DEMO_MODE {
+            startDemoMode()
+        } else {
+            centralManager = CBCentralManager(delegate: self, queue: .main)
+        }
+    }
+
+    // MARK: - Demo Mode
+
+    private func startDemoMode() {
+        state = .poweredOn
+
+        // Create a fake connected device
+        let mockDevice = MultimeterDevice(mockName: "OWON B35T+")
+        connectedDevice = mockDevice
+        discoveredDevices = [mockDevice]
+
+        // Start generating demo readings
+        demoTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+            self?.generateDemoReading()
+        }
+
+        logger.info("🎬 Demo mode started")
+    }
+
+    private func generateDemoReading() {
+        // Cycle through different demo readings for variety
+        let demoReadings: [MeasurementReading] = [
+            // DC Voltage - the classic 1.667V
+            MeasurementReading(function: .voltageDC, scale: .unit, rawValue: 1667, decimalPlaces: 3),
+            MeasurementReading(function: .voltageDC, scale: .unit, rawValue: 1668, decimalPlaces: 3),
+            MeasurementReading(function: .voltageDC, scale: .unit, rawValue: 1666, decimalPlaces: 3),
+            MeasurementReading(function: .voltageDC, scale: .unit, rawValue: 1667, decimalPlaces: 3),
+            MeasurementReading(function: .voltageDC, scale: .unit, rawValue: 1669, decimalPlaces: 3),
+            MeasurementReading(function: .voltageDC, scale: .unit, rawValue: 1667, decimalPlaces: 3),
+        ]
+
+        currentReading = demoReadings[demoReadingIndex % demoReadings.count]
+        connectedDevice?.lastReading = currentReading
+        demoReadingIndex += 1
     }
 
     // MARK: - Scanning
@@ -110,14 +165,19 @@ class BLEManager: NSObject {
             return
         }
 
+        guard let peripheral = device.peripheral else {
+            logger.warning("Cannot connect - device has no peripheral (mock device?)")
+            return
+        }
+
         stopScanning()
         reconnectAttempts = 0
         isManualDisconnect = false
-        lastConnectedDeviceID = device.peripheral.identifier  // Remember for reconnect
+        lastConnectedDeviceID = peripheral.identifier  // Remember for reconnect
         device.connectionState = .connecting
 
         // Make sure device is in our map
-        deviceMap[device.peripheral.identifier] = device
+        deviceMap[peripheral.identifier] = device
 
         // Cancel any existing timeout
         connectionTimeoutWork?.cancel()
@@ -128,7 +188,7 @@ class BLEManager: NSObject {
             if device.connectionState == .connecting {
                 self.logger.error("Connection timeout for \(device.name)")
                 device.connectionState = .error("Connection timeout - is device connected elsewhere?")
-                self.centralManager.cancelPeripheralConnection(device.peripheral)
+                self.centralManager.cancelPeripheralConnection(peripheral)
                 // Try to reconnect
                 self.scheduleReconnect(delay: 2.0)
             }
@@ -136,8 +196,8 @@ class BLEManager: NSObject {
         connectionTimeoutWork = timeoutWork
         DispatchQueue.main.asyncAfter(deadline: .now() + 20, execute: timeoutWork)
 
-        logger.info("Connecting to \(device.name) (peripheral state: \(device.peripheral.state.rawValue))")
-        centralManager.connect(device.peripheral, options: [
+        logger.info("Connecting to \(device.name) (peripheral state: \(peripheral.state.rawValue))")
+        centralManager.connect(peripheral, options: [
             CBConnectPeripheralOptionNotifyOnConnectionKey: true,
             CBConnectPeripheralOptionNotifyOnDisconnectionKey: true
         ])
@@ -151,7 +211,9 @@ class BLEManager: NSObject {
         lastConnectedDeviceID = nil
         reconnectAttempts = 0
 
-        centralManager.cancelPeripheralConnection(device.peripheral)
+        if let peripheral = device.peripheral {
+            centralManager.cancelPeripheralConnection(peripheral)
+        }
         device.connectionState = .disconnected
         connectedDevice = nil
         currentReading = nil
@@ -218,12 +280,13 @@ class BLEManager: NSObject {
 
     func sendCommand(_ command: OwonB35Command) {
         guard let device = connectedDevice,
+              let peripheral = device.peripheral,
               let characteristic = device.controlCharacteristic else {
             logger.warning("Cannot send command - not connected or no control characteristic")
             return
         }
 
-        device.peripheral.writeValue(
+        peripheral.writeValue(
             command.data,
             for: characteristic,
             type: .withoutResponse
@@ -257,11 +320,16 @@ class BLEManager: NSObject {
     // MARK: - Private Helpers
 
     private func discoverServices(for device: MultimeterDevice) {
+        guard let peripheral = device.peripheral else {
+            logger.warning("Cannot discover services - no peripheral")
+            return
+        }
+
         device.connectionState = .discovering
-        device.peripheral.delegate = self
+        peripheral.delegate = self
         // Discover all services first, then filter for what we need
         // Some devices may use different service UUIDs
-        device.peripheral.discoverServices(nil)
+        peripheral.discoverServices(nil)
         logger.info("Discovering services for \(device.name)")
     }
 
