@@ -2,9 +2,7 @@
 
 **Bluetooth Multimeter Companion for iOS & visionOS**
 
-<p align="center">
-  <img src="docs/assets/hero.png" alt="Ohm School Screenshot" width="600">
-</p>
+<!-- Add screenshot: <img src="docs/assets/hero.png" alt="Ohm School Screenshot" width="600"> -->
 
 Ohm School connects to Bluetooth Low Energy (BLE) multimeters and displays real-time measurements on your iPhone, iPad, or Apple Vision Pro. Features include live trend charts, session recording, and on Vision Pro—a head-locked HUD that follows your gaze.
 
